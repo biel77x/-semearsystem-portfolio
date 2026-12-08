@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+*.log
+*.pem
+*.key
+*.pfx
+*.db
+*.sqlite
+*.csv
+*.zip
+.DS_Store

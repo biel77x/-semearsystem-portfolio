@@ -1,0 +1,14 @@
+import {describe,it,expect} from 'vitest';
+import {seed,decideAccess,view,renew,allowed,recordAccess} from '../src/domain.mjs';
+import {validCalendarDue,preferredBillingDate} from '../src/real-enrollment-terms.ts';
+import {emptyAnswers,unansweredHealthFields,declarationFor} from '../src/questionnaire.ts';
+import {buildHealthPdf} from '../src/health-print-pdf.ts';
+describe('Access policy and data minimization',()=>{
+ it('denies expired, missing check-in and inactive members; includes expiry day',()=>{const {members:m}=seed();expect(decideAccess(m[0]).allowed).toBe(true);expect(decideAccess(m[1]).allowed).toBe(false);expect(decideAccess(m[2]).allowed).toBe(true);expect(decideAccess(m[3]).allowed).toBe(false);expect(decideAccess(m[5]).allowed).toBe(false);expect(decideAccess(m[0],m[0].due).allowed).toBe(true)});
+ it('rejects unknown roles and denies financial projection to staff',()=>{expect(()=>view(seed(),'anonymous')).toThrow('ACESSO_NEGADO');expect(view(seed(),'staff')).not.toHaveProperty('receipts');expect(view(seed(),'admin')).toHaveProperty('audit');expect(allowed('staff','finance')).toBe(false)});
+ it('checks exact payment, confirmation and member type',()=>{const s=seed(),p={memberId:'demo-002',planId:'monthly',requestId:'demo-operation-1',confirmed:true,cents:8000};expect(()=>renew(s,'staff',{...p,confirmed:false})).toThrow();expect(()=>renew(s,'staff',{...p,cents:1})).toThrow();expect(()=>renew(s,'staff',{...p,memberId:'demo-003'})).toThrow();expect(s.receipts).toHaveLength(0)});
+ it('renewal is idempotent and rejects reused key with different intent',()=>{const s=seed(),p={memberId:'demo-002',planId:'monthly',requestId:'demo-operation-1',confirmed:true,cents:8000};const next=renew(s,'staff',p);expect(next.receipts).toHaveLength(1);expect(decideAccess(next.members[1]).allowed).toBe(true);expect(renew(next,'staff',p)).toBe(next);expect(()=>renew(next,'staff',{...p,memberId:'demo-001'})).toThrow('CONFLITO');expect(s.receipts).toHaveLength(0)});
+ it('records allowed and denied access without mutating originals',()=>{const s=seed();const next=recordAccess(s,'staff','demo-004');expect(next.audit[0].action).toBe('DENY_SIMULATED');expect(s.audit).toHaveLength(0)});
+ it('calendar respects next month and invalid date',()=>{expect(validCalendarDue('2026-12-08','2027-01-07','2027-01-01','2026-12-08')).toBe(true);expect(validCalendarDue('2026-12-08','2027-01-07','2026-12-31','2026-12-08')).toBe(false);expect(preferredBillingDate('2027-01-02','2027-02-01',31)).toBe('2027-02-28');});
+ it('health PDF uses two A4 pages and preserves unknown answers',()=>{const a=emptyAnswers('ALUNO FICTÍCIO','2026-12-08');expect(unansweredHealthFields(a).length).toBeGreaterThan(0);expect(declarationFor(a)[0]).toContain('sem resposta');const p=buildHealthPdf(a);expect(p.getNumberOfPages()).toBe(2);expect(p.internal.pageSize.getWidth()).toBeCloseTo(210,1)});
+});
