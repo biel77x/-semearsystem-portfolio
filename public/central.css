@@ -2,7 +2,7 @@
 body[data-role=teacher]{--accent:#80c3ff}body[data-role=student]{--accent:#83edbf}
 header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 header{border-bottom:1px solid #27333b;padding:18px max(5%,(100% - 1050px)/2);background:#10191f}
-header img{width:clamp(140px,18vw,210px);height:auto;border-radius:12px}small,header span,b{color:var(--accent)}small,header span{font:bold 12px/1.6 monospace;letter-spacing:1.4px}
+header img{width:clamp(140px,18vw,210px);height:auto;border:0;background:transparent}small,header span,b{color:var(--accent)}small,header span{font:bold 12px/1.6 monospace;letter-spacing:1.4px}
 label,p,footer{color:#b6c5ce}main{width:min(90%,1050px);margin:35px auto}
 h1{font-size:clamp(30px,5vw,48px);letter-spacing:-1.7px;line-height:1.1;margin:10px 0}h2{font-size:20px;margin:0 0 10px}
 .grid,.stats{display:grid;gap:16px;grid-template-columns:1.35fr 1fr;margin:18px 0}
