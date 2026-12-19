@@ -1,6 +1,6 @@
 'use strict';
 const initial = () => ({
-  ...securitySeed(),paid:false, pass:false, entered:false, checks:[false,false,false],
+  ...securitySeed(),...socialSeed(),paid:false, pass:false, entered:false, checks:[false,false,false],
   review:'Aguardando treino', feedback:'', xp:180, events:[], ledger:[], shared:false
 });
 const moves = ['Leg press','Remada baixa','Supino com halteres'];
@@ -98,6 +98,12 @@ function record(s,role,note,kind,at=new Date().toLocaleTimeString('pt-BR',{timeZ
   }
 }
 function operate(previous,role,key,value){
+  const next=applyAction(previous,role,key,value);
+  publishTitles(previous,next);
+  if(key==='share'&&next.shared&&!previous.shared)next.feed.unshift(post('Rafa','Treino A concluído · +50 XP'));
+  return next;
+}
+function applyAction(previous,role,key,value){
   const s=structuredClone(previous);
   const check=(condition,msg)=>{if(!condition)throw Error(msg)};
   const log=(note,kind)=>record(s,role,note,kind);
@@ -127,6 +133,9 @@ function operate(previous,role,key,value){
     if(role!=='student')return deny();
     check(['Silver','Gold','Diamond'].includes(value),'Categoria inválida.');
     s.club=value;log('Prévia do Semear Club · '+value);return s;
+  }
+  if(!['permission','fail','login','verify','unlock','close','take','resolve'].includes(key)){
+    return communityAction(s,role,key,value,check,log,deny);
   }
   if(role!=='admin')return deny();
   switch(key){
@@ -177,6 +186,130 @@ function operate(previous,role,key,value){
       break;
     }
     default: throw Error('Ação indisponível.');
+  }
+  return s;
+}
+const prizes=['Desconto amigo','Diária grátis','Avaliação física','10% na mensalidade'];
+const athletes=['Rafa','Lia','Caio'];
+function post(author,text){
+  return {author,text,likes:[],comments:[]};
+}
+function socialSeed(){
+  return {
+    reward:null,marks:[0,35,29],champions:[],equipped:'Semente Semear',
+    following:['Lia'],feed:[post('Lia','35 repetições na disputa quinzenal! Quem vem comigo?'),
+      post('Professor','Registre sua melhor marca até 15 de dezembro.')],
+    monthlyClosed:false,medals:[],leader:1
+  };
+}
+function standings(s){
+  return [['Rafa',s.xp],['Lia',220],['Caio',195]].sort((a,b)=>b[1]-a[1]);
+}
+function titles(s){
+  const list=['Semente Semear'];
+  if(s.review==='Aprovado')list.push('Treino validado');
+  if(s.challenge>1)list.push('Supere seu limite');
+  if(s.leader===0)list.push('Bam bam da Semear');
+  if(s.monthlyClosed)list.push('Pódio de dezembro');
+  return list;
+}
+function publishTitles(before,s){
+  const owned=titles(s);
+  if(!owned.includes(s.equipped))s.equipped=owned[0];
+  for(const name of owned){
+    if(!titles(before).includes(name))s.feed.unshift(post('Rafa','Conquistei o título “'+name+'”!'));
+  }
+}
+function communityAction(s,role,key,value,check,log,deny){
+  const who=role==='teacher'?'Professor':'Rafa';
+  if(['redeem','expire'].includes(key)){
+    if(!['staff','admin'].includes(role))return deny();
+    const r=s.reward;
+    check(r?.code,'Aguardando emissão do comprovante.');
+    if(key==='expire'){
+      check(!r.used && r.expires>Date.now(),'Prêmio indisponível.');
+      r.expires=Date.now()-1000;
+      log('Validade encerrada em simulação');return s;
+    }
+    const error=value!==r.code?'Código inválido':r.used?'Código já utilizado':Date.now()>=r.expires?'Prêmio vencido':'';
+    if(error)log('Resgate negado · '+error,'denied');
+    else{
+      r.used=true;
+      log('Resgate aprovado · '+r.label);
+    }
+    return s;
+  }
+  if(key==='mark'||key==='finishMonth'){
+    if(role!=='teacher')return deny();
+    if(key==='finishMonth'){
+      check(!s.monthlyClosed && s.review==='Aprovado','Valide o treino antes de fechar o mês.');
+      s.monthlyClosed=true;
+      s.medals=standings(s);
+      s.feed.unshift(post(who,'Pódio de dezembro · '+s.medals.map(([n],i)=>(i+1)+'º '+n).join(' · ')));
+      log('Ranking de dezembro encerrado');return s;
+    }
+    const {index,score}=value;
+    check(Number.isInteger(index)&&athletes[index]&&Number.isInteger(score)&&score>=1&&score<=120,'Informe de 1 a 120 repetições.');
+    check(score>s.marks[index],'A maior marca permanece registrada.');
+    const old=s.leader;
+    const leader=score>Math.max(...s.marks);
+    s.marks[index]=score;
+    if(leader && old!==index){
+      s.leader=index;
+      s.champions.unshift(athletes[old]+' → '+athletes[index]+' · '+score+' rep.');
+      s.feed.unshift(post(who,athletes[index]+' assumiu a liderança quinzenal com '+score+' repetições.'));
+    }
+    log(athletes[index]+' · '+score+' repetições na quinzena');return s;
+  }
+  if(['post','like','comment'].includes(key)){
+    if(!['student','teacher'].includes(role))return deny();
+    const item=s.feed[value.index];
+    if(key==='like'){
+      check(item,'Publicação indisponível.');
+      item.likes=item.likes.includes(who)?item.likes.filter(n=>n!==who):[...item.likes,who];
+      log('Reação atualizada');return s;
+    }
+    const text=value.text.trim();
+    check(text && text.length<=180,'Escreva de 1 a 180 caracteres.');
+    if(key==='post')s.feed.unshift(post(who,text));
+    else item.comments.push({who,text});
+    log(key==='post'?'Publicação criada':'Comentário publicado');return s;
+  }
+  if(role!=='student')return deny();
+  switch(key){
+    case 'spin':{
+      check(!s.reward,'Giro já realizado nesta sessão.');
+      const index=value==='friend'?0:Math.floor(Math.random()*prizes.length);
+      s.reward={index,label:prizes[index],expires:Date.now()+7*86400000,used:false};
+      log('Roleta · prêmio sorteado');break;
+    }
+    case 'dice':{
+      const r=s.reward;
+      check(r?.index===0&&!r.face,'Dado indisponível.');
+      r.face=1+Math.floor(Math.random()*6);
+      r.label='Desconto amigo de '+r.face*10+'%';
+      log('Desconto sorteado · '+r.face*10+'%');break;
+    }
+    case 'voucher':
+    case 'savePrize':{
+      const r=s.reward;
+      check(r&&(r.index!==0||r.face)&&!r.used&&Date.now()<r.expires,'Prêmio indisponível.');
+      if(key==='voucher'){
+        r.code??='SF-'+Math.floor(100000+Math.random()*900000);
+        log('Comprovante disponível na recepção');
+      }else{
+        r.saved=true;log('Prêmio salvo em Notificações');
+      }
+      break;
+    }
+    case 'equip':
+      check(titles(s).includes(value),'Título indisponível.');
+      s.equipped=value;log('Título equipado · '+value);break;
+    case 'follow':
+      check(['Lia','Caio'].includes(value),'Perfil indisponível.');
+      s.following=s.following.includes(value)?s.following.filter(n=>n!==value):[...s.following,value];
+      log('Lista de seguidores atualizada');break;
+    default:throw Error('Ação indisponível.');
   }
   return s;
 }

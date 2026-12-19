@@ -25,7 +25,7 @@ function desk(s,admin){
 function gym(s,teacher){
   const count=s.checks.filter(Boolean).length;
   const pending=s.review==='Em revisão',done=s.review==='Aprovado';
-  const ranking=[['Lia',220],['Rafa',s.xp],['Caio',195]].sort((a,b)=>b[1]-a[1]);
+  const ranking=standings(s);
   return `<small>SEMEARGYM / ${teacher?'PROFESSORES':'MOBILE'}</small><h1>${teacher?'Revisão de treinos':'Olá, Rafa'}</h1>
   <p>${!s.entered&&!done?'Na Recepção, confirme a renovação de Rafa e simule a entrada.':pending?'O professor já pode revisar o treino.':done?'Treino validado. Rafa ganhou 50 XP.':teacher?'O aluno precisa concluir e enviar o treino.':'Marque os exercícios concluídos e envie ao professor.'}</p>
   <div class="stats">${stat('Exercícios',count+'/3')}${stat('Pontuação',s.xp+' XP')}${stat('Ranking',ranking.findIndex(x=>x[0]==='Rafa')+1+'º')}</div>
@@ -36,9 +36,9 @@ function gym(s,teacher){
   ${teacher&&pending?'<div class="row"><select id="fix" aria-label="Exercício para revisão">'+moves.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')+'</select>'+button('return','Devolver')+button('approve','Aprovar treino',true)+'</div>':!teacher&&!done&&!pending?button('submit','Enviar ao professor',true,count!==3||!s.entered):''}
   ${done&&!teacher&&!s.shared?button('share','Compartilhar conquista',true):''}</section>
   <section><small>DEZEMBRO</small><h2>Ranking mensal</h2>${ranking.map(([n,x],i)=>line((i+1)+'º · '+n,x+' XP')).join('')}</section></div>
-  <section><h2>Comunidade</h2>${s.shared?line('Rafa concluiu o treino A','+50 XP'):'Nenhuma conquista compartilhada.'}</section>`;
+  <section><h2>Comunidade</h2>${line(s.feed[0].author,escapeText(s.feed[0].text))}</section>`;
 }
-const areas={admin:['Segurança','Sessões','Financeiro','Recepção','Auditoria'],staff:['Recepção','Biometria'],student:['Treino','Desafios','Semear Club'],teacher:['Revisão','Desafios','Edits AL']};
+const areas={admin:['Segurança','Sessões','Financeiro','Recepção','Auditoria','Resgates'],staff:['Recepção','Biometria','Resgates'],student:['Treino','Roleta','Notificações','Semear Club','Desafios','Disputa quinzenal','Ranking mensal','Títulos','Comunidade'],teacher:['Revisão','Desafios','Disputa quinzenal','Ranking mensal','Comunidade','Edits AL']};
 const topics=['Como revisar um treino?','Como validar o desafio?','Como organizar a ficha?'];
 const advice=[
   'Abra Revisão. Selecione o exercício que precisa de correção e clique em Devolver. Após o reenvio, aprove a ficha para creditar 50 XP.',
@@ -101,10 +101,16 @@ function challenge(s,teacher){
     <br><section><h2>Classificação semanal</h2>${scores.map(([who,n],i)=>line((i+1)+'º · '+who,n+' rep.')).join('')}</section>`;
 }
 function club(s){
-  const perks={Silver:'Moldura prateada',Gold:'Moldura dourada e selo de destaque',Diamond:'Moldura cristalina e título Diamond'};
+  const perks={Silver:'Trimestral · Moldura prateada',Gold:'Semestral · Moldura dourada e selo de destaque',Diamond:'Anual · Moldura cristalina e selo Diamond'};
   return title('BENEFÍCIOS / PRÉVIA','Semear Club','Escolha uma categoria para visualizar a identificação no perfil. Sem cobrança.')+
     `<section class="club ${s.club}"><small>RAFA / ${s.xp} XP</small><h2>${s.club}</h2>${perks[s.club]}</section>
-    <div class="actions">${Object.keys(perks).map(name=>action('club',name,name)).join('')}</div>`;
+    <div class="actions">${Object.keys(perks).map(name=>action('club',name,name)).join('')}</div>
+    <section class="feed"><h2>Benefícios liberados</h2>
+    <small class="tag ${s.club}">Rafa · ${s.equipped}</small>
+    <p>Seu selo aparece nas publicações da comunidade.</p>
+    ${line('Desconto em produtos',({Silver:5,Gold:10,Diamond:15})[s.club]+'%')}
+    ${line('Convites por mês',({Silver:1,Gold:2,Diamond:3})[s.club])}
+    <p>Benefícios fictícios para demonstração.</p></section>`;
 }
 function edits(s){
   return title('PROFESSORES / ASSISTENTE LOCAL','Edits AL','Respostas demonstrativas por assunto, sem envio de dados para serviços de IA.')+
@@ -112,12 +118,84 @@ function edits(s){
     <div class="actions">${topics.map((t,i)=>action('topic',i,t)).join('')}</div>
     <div class="case"><b>${topics[topic]}</b><p>${advice[topic]}</p></div></section>`;
 }
+let spinning=false,followingOnly=false,spinTimer;
+function wheel(s){
+  const r=s.reward;
+  const show=!r||spinning;
+  const disk=`<div class="wheelBox"><div class="disk slot${r?.index||0} ${spinning?'rolling':''}">
+    <span>Amigo</span><span>Diária</span><span>Avaliação</span><span>10% OFF</span></div></div>`;
+  if(show)return title('SEMEARGYM','Roleta Semear','Um giro por sessão. Prêmios fictícios válidos por sete dias.')+
+    disk+(spinning?'<p role="status">Sorteando…</p>':'<div class="actions">'+button('spin','Girar roleta',true)+action('spin','friend','Giro guiado · desconto amigo')+'</div>');
+  if(r.index===0&&!r.face)return '<section class="win"><h2>Você ganhou o desconto amigo!</h2><div class="die">⚄</div><p>Cada ponto vale 10% de desconto para seu convidado.</p>'+button('dice','Jogar dado',true)+'</section>';
+  const status=r.used?'Resgatado':r.expires<=Date.now()?'Vencido':'Disponível';
+  return `<section class="win"><small>ROLETA SEMEAR</small><h2>Parabéns, Rafa!</h2>
+    ${r.face?'<div class="die">'+['','⚀','⚁','⚂','⚃','⚄','⚅'][r.face]+'</div>':''}
+    <h2>${r.label}</h2><p>${status} · validade até ${new Date(r.expires).toLocaleString('pt-BR')}</p>
+    ${r.code?'<b>'+r.code+'</b><p>Troque para Recepção e abra Resgates nesta aba.</p>':''}
+    ${status==='Disponível'?'<div class="actions">'+(r.code?'':button('voucher','Falar com a recepção',true))+button('savePrize','Continuar')+'</div>':''}</section>`;
+}
+function redeemPanel(s){
+  const r=s.reward;
+  return title('RECEPÇÃO','Resgates','Confira o comprovante de Rafa. Repita a validação para testar o bloqueio de uso duplo.')+
+    (r?.code?`<section><h2>${r.label}</h2>${line('Situação',r.used?'Resgatado':r.expires<=Date.now()?'Vencido':'Disponível')}
+    <label>Código do comprovante<input type="text" id="voucherCode" maxlength="12" value="${r.code}"></label>
+    <div class="actions">${button('redeem','Validar resgate',true)}${button('expire','Simular vencimento',false,r.used||r.expires<=Date.now())}</div></section>`:
+    '<p>Em Aluno, abra Roleta e selecione Falar com a recepção após o sorteio.</p>');
+}
+function fortnight(s,teacher){
+  const seats=athletes.map((name,i)=>({name,score:s.marks[i],leader:s.leader===i}));
+  seats.sort((a,b)=>b.score-a.score||Number(b.leader)-Number(a.leader));
+  return title('01 A 15 DE DEZEMBRO','Disputa quinzenal','Flexões em um minuto. Para assumir o título, supere a marca do líder.')+
+    `<section class="win"><small>♛ BAM BAM DA SEMEAR</small><h2>${athletes[s.leader]} · ${s.marks[s.leader]} rep.</h2></section>
+    <section>${seats.map((a,i)=>line((i+1)+'º · '+a.name,a.score||'Sem marca')).join('')}
+    ${teacher?'<label>Atleta <select id="athlete">'+athletes.map(n=>'<option>'+n+'</option>').join('')+'</select></label><label>Repetições<input id="resultMark" type="number" min="1" max="120"></label>'+button('mark','Registrar marca',true):'<p>O professor valida sua marca em Disputa quinzenal.</p>'}
+    <h3>Histórico de líderes</h3>${s.champions.map(t=>'<p>'+t+'</p>').join('')||'Lia abriu a disputa com 35 repetições.'}</section>`;
+}
+function monthly(s,teacher){
+  const ranks=s.monthlyClosed?s.medals:standings(s);
+  const rewards=['Mensalidade','Avaliação','Diária'];
+  return title('DEZEMBRO','Ranking mensal',s.monthlyClosed?'Pódio final e prêmios fictícios.':'A aprovação do treino soma 50 XP. O professor encerra o mês após validar a ficha.')+
+    `<section>${teacher?'':button('filterRanks',followingOnly?'Mostrar todos':'Seguindo')}
+    ${ranks.map(([name,xp],i)=>{
+      const follows=s.following.includes(name);
+      if(!teacher&&followingOnly&&!follows&&name!=='Rafa')return '';
+      return '<div class="row"><div>'+['🥇','🥈','🥉'][i]+' '+name+' · '+xp+' XP<br><small>'+rewards[i]+'</small></div>'+
+        (teacher||name==='Rafa'?'':action('follow',name,follows?'Deixar de seguir':'Seguir'))+'</div>';
+    }).join('')}
+    ${teacher?button('finishMonth',s.monthlyClosed?'Mês encerrado':'Encerrar mês',true,s.monthlyClosed||s.review!=='Aprovado'):''}</section>`;
+}
+function badges(s){
+  const names=titles(s);
+  return title('PERFIL','Meus títulos','Escolha o título exibido na comunidade.')+
+    '<section>'+['Semente Semear','Treino validado','Supere seu limite','Bam bam da Semear','Pódio de dezembro'].map((name,i)=>
+      line(name,s.equipped===name?'Equipado':names.includes(name)?action('equip',name,'Equipar'):['','Aprove o treino','Registre uma marca semanal','Lidere a quinzena','Conclua o mês'][i])).join('')+'</section>';
+}
+function escapeText(text){
+  return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+}
+function community(s,teacher){
+  const who=teacher?'Professor':'Rafa';
+  return title('SEMEAR','Comunidade','Use apenas exemplos fictícios. As publicações ficam nesta aba.')+
+    '<section><label>Nova publicação<textarea id="draft" maxlength="180"></textarea></label>'+button('post','Publicar',true)+'</section>'+
+    s.feed.map((item,i)=>`<section class="feed"><b>${item.author}</b>
+    ${item.author==='Rafa'?'<small class="tag '+s.club+'">'+s.club+' · '+s.equipped+'</small>':''}
+    <p>${escapeText(item.text)}</p>
+    ${action('like',i,(item.likes.includes(who)?'♥':'♡')+' '+item.likes.length)}
+    ${item.comments.map(c=>'<p><b>'+c.who+'</b> '+escapeText(c.text)+'</p>').join('')}
+    <label>Comentário<textarea id="reply${i}" maxlength="180" rows="1"></textarea></label>${action('comment',i,'Comentar')}</section>`).join('');
+}
 function render(message=''){
   const role=el('role').value,s=state;
   document.body.dataset.role=role;
   if(!areas[role].includes(area))area=areas[role][0];
-  el('menu').innerHTML=areas[role].map((name,i)=>`<button data-act="tab" value="${i}" aria-pressed="${area===name}">${name}${name==='Segurança'?' · '+pending(s).length:''}</button>`).join('');
+  el('menu').innerHTML=areas[role].map((name,i)=>`<button data-act="tab" value="${i}" aria-pressed="${area===name}">${name}${name==='Segurança'?' · '+pending(s).length:name==='Notificações'&&s.reward&&!s.reward.used?' · 1':''}</button>`).join('');
+  const teacher=role==='teacher';
   const views={
+    'Roleta':()=>wheel(s),'Resgates':()=>redeemPanel(s),
+    'Notificações':()=>s.reward?wheel(s):'<section>Nenhum prêmio pendente.</section>',
+    'Disputa quinzenal':()=>fortnight(s,teacher),
+    'Ranking mensal':()=>monthly(s,teacher),
+    'Títulos':()=>badges(s),'Comunidade':()=>community(s,teacher),
     'Recepção':()=>desk(s,role==='admin'),'Segurança':()=>soc(s),'Sessões':()=>sessions(s),
     'Financeiro':()=>finance(s),'Biometria':()=>gatePanel(s),'Edits AL':()=>edits(s),
     'Auditoria':()=>title('SEMEAR / REGISTROS','Auditoria','Eventos desta sessão em ordem de registro. Horário de Recife.')+
@@ -132,6 +210,7 @@ function stopScan(){clearTimeout(scanTimer)}
 function clickAction(event){
   const target=event.target,key=target.dataset.act,role=el('role').value;
   if(!key)return;
+  if(key==='filterRanks'){followingOnly=!followingOnly;render();return}
   stopScan();
   if(key==='tab'){area=areas[role][Number(target.value)];render();return}
   if(key==='topic'){topic=Number(target.value);render();return}
@@ -153,12 +232,25 @@ function clickAction(event){
       el('result').textContent=state.events[0].note;
     },1200);return;
   }
-  const inputs={renew:()=>el('confirm')?.checked?8000:0,refund:()=>el('reason').value,
+  const inputs={
+    spin:()=>target.value,follow:()=>target.value,equip:()=>target.value,
+    redeem:()=>el('voucherCode').value.trim().toUpperCase(),
+    mark:()=>({index:el('athlete').selectedIndex,score:Number(el('resultMark').value)}),
+    post:()=>({text:el('draft').value}),like:()=>({index:Number(target.value)}),
+    comment:()=>({index:Number(target.value),text:el('reply'+target.value).value}),
+    renew:()=>el('confirm')?.checked?8000:0,refund:()=>el('reason').value,
     return:()=>Number(el('fix').value),verify:()=>el('otp').value,unlock:()=>el('verified').checked,
     score:()=>Number(el('score').value),club:()=>target.value};
   try{
     state=key==='deniedDemo'&&role==='admin'?operate(state,'staff','refund'):
       operate(state,role,key,inputs[key]?inputs[key]():Number(target.value));
+    if(key==='spin'){
+      spinning=true;
+      render();
+      spinTimer=setTimeout(()=>{spinning=false;if(['Roleta','Notificações'].includes(area))render()},matchMedia('(prefers-reduced-motion: reduce)').matches?10:2400);
+      return;
+    }
+    if(key==='savePrize')area='Treino';
     render(key==='exercise'?'':state.events[0].note);
     if(key==='exercise')el('app').querySelector('[value="'+target.value+'"]')?.focus();
   }catch(error){el('msg').textContent=error.message;}
@@ -169,9 +261,9 @@ el('app').onchange=event=>{
   if(event.target.id==='filter'){filter=event.target.value;render()}
   if(event.target.id==='range'){range=Number(event.target.value);render()}
 };
-el('reset').onclick=()=>{stopScan();state=initial();filter='Pendentes';range=7;topic=0;el('role').value='staff';area='Recepção';render('Cenário reiniciado.');};
+el('reset').onclick=()=>{stopScan();clearTimeout(spinTimer);spinning=false;followingOnly=false;state=initial();filter='Pendentes';range=7;topic=0;el('role').value='staff';area='Recepção';render('Cenário reiniciado.');};
 el('role').onchange=()=>{stopScan();area=areas[el('role').value][0];render()};
 if(location.hash==='#soc')el('role').value='admin';
-if(location.hash==='#mobile')el('role').value='student';
-area=areas[el('role').value][0];
+if(['#mobile','#roleta'].includes(location.hash))el('role').value='student';
+area=location.hash==='#roleta'?'Roleta':areas[el('role').value][0];
 render();

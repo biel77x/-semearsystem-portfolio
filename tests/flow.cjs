@@ -94,3 +94,33 @@ test('Auditoria tem várias páginas e omite códigos',()=>{
  assert.match(pdf,/\/Count 2/);
  assert.ok(!pdf.includes(s.code));
 });
+test('Giro, dado, comprovante e uso único',()=>{
+ let s=operate(initial(),'student','spin','friend');
+ assert.throws(()=>operate(s,'student','spin'));
+ s=operate(s,'student','dice');
+ assert.throws(()=>operate(s,'student','dice'));
+ s=operate(s,'student','voucher');
+ const code=s.reward.code;
+ assert.equal(operate(s,'student','voucher').reward.code,code);
+ s=operate(s,'staff','redeem',code);
+ assert.ok(s.reward.used);
+ assert.match(operate(s,'staff','redeem',code).events[0].note,/já utilizado/);
+});
+test('Transferência do título, empate e histórico',()=>{
+ let s=operate(initial(),'teacher','mark',{index:0,score:36});
+ s=operate(s,'student','equip','Bam bam da Semear');
+ s=operate(s,'teacher','mark',{index:2,score:36});
+ assert.equal(s.leader,0);
+ s=operate(s,'teacher','mark',{index:2,score:37});
+ assert.equal(s.leader,2);
+ assert.equal(s.champions.length,2);
+ assert.equal(s.equipped,'Semente Semear');
+});
+test('Publicação de pódio e interação entre perfis',()=>{
+ let s=operate(waiting,'teacher','approve');
+ s=operate(s,'teacher','finishMonth');
+ assert.equal(s.medals[0][0],'Rafa');
+ s=operate(s,'student','comment',{index:0,text:'Obrigado!'});
+ assert.equal(s.feed[0].comments.length,1);
+ assert.throws(()=>operate(s,'teacher','finishMonth'));
+});
