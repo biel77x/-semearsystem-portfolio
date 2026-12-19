@@ -194,12 +194,18 @@ const athletes=['Rafa','Lia','Caio'];
 function post(author,text){
   return {author,text,likes:[],comments:[]};
 }
+const catalog=['Rei / Rainha do Supino','Titã do Leg Day','Asas de Aço','Ombros de Titã','Titã do Terra','Braço de Aço','Quadríceps de Aço','Costas de Titã','Muralha da Semear'];
+function contests(period){
+  return Array.from({length:4},(_,i)=>({
+    name:catalog[(period*4+i)%catalog.length],marks:[0,35,29],leader:1,champions:[]
+  }));
+}
 function socialSeed(){
   return {
-    reward:null,marks:[0,35,29],champions:[],equipped:'Semente Semear',
+    reward:null,period:0,boards:contests(0),weeklyTitle:"Supere seu limite",equipped:'Semente Semear',
     following:['Lia'],feed:[post('Lia','35 repetições na disputa quinzenal! Quem vem comigo?'),
       post('Professor','Registre sua melhor marca até 15 de dezembro.')],
-    monthlyClosed:false,medals:[],leader:1
+    monthlyClosed:false,medals:[],history:[]
   };
 }
 function standings(s){
@@ -208,8 +214,8 @@ function standings(s){
 function titles(s){
   const list=['Semente Semear'];
   if(s.review==='Aprovado')list.push('Treino validado');
-  if(s.challenge>1)list.push('Supere seu limite');
-  if(s.leader===0)list.push('Bam bam da Semear');
+  if(s.challenge-1>32)list.push(s.weeklyTitle);
+  for(const board of s.boards)if(board.leader===0)list.push(board.name);
   if(s.monthlyClosed)list.push('Pódio de dezembro');
   return list;
 }
@@ -239,6 +245,21 @@ function communityAction(s,role,key,value,check,log,deny){
     }
     return s;
   }
+  if(key==='weeklyTitle'){
+    if(role!=='teacher')return deny();
+    const name=value.trim().replace(/\s+/g,' ');
+    check(/^[\p{L}\p{N} .!?-]{3,44}$/u.test(name),'Use de 3 a 44 caracteres, letras e números.');
+    check(![...catalog,'Semente Semear','Treino validado','Pódio de dezembro'].some(t=>t.localeCompare(name,'pt-BR',{sensitivity:'base'})===0),'Escolha um título exclusivo do semanal.');
+    s.weeklyTitle=name;
+    log('Título semanal definido · '+name);return s;
+  }
+  if(key==='rotate'){
+    if(role!=='teacher')return deny();
+    s.history.unshift({period:s.period,boards:s.boards});
+    s.period++;
+    s.boards=contests(s.period);
+    log('Quinzena encerrada · quatro títulos em disputa');return s;
+  }
   if(key==='mark'||key==='finishMonth'){
     if(role!=='teacher')return deny();
     if(key==='finishMonth'){
@@ -248,18 +269,20 @@ function communityAction(s,role,key,value,check,log,deny){
       s.feed.unshift(post(who,'Pódio de dezembro · '+s.medals.map(([n],i)=>(i+1)+'º '+n).join(' · ')));
       log('Ranking de dezembro encerrado');return s;
     }
+    const board=s.boards[value.board??0];
+    check(board,'Categoria inválida.');
     const {index,score}=value;
     check(Number.isInteger(index)&&athletes[index]&&Number.isInteger(score)&&score>=1&&score<=120,'Informe de 1 a 120 repetições.');
-    check(score>s.marks[index],'A maior marca permanece registrada.');
-    const old=s.leader;
-    const leader=score>Math.max(...s.marks);
-    s.marks[index]=score;
+    check(score>board.marks[index],'A maior marca permanece registrada.');
+    const old=board.leader;
+    const leader=score>Math.max(...board.marks);
+    board.marks[index]=score;
     if(leader && old!==index){
-      s.leader=index;
-      s.champions.unshift(athletes[old]+' → '+athletes[index]+' · '+score+' rep.');
-      s.feed.unshift(post(who,athletes[index]+' assumiu a liderança quinzenal com '+score+' repetições.'));
+      board.leader=index;
+      board.champions.unshift(athletes[old]+' → '+athletes[index]+' · '+score+' pontos');
+      s.feed.unshift(post(who,athletes[index]+' conquistou '+board.name+' com '+score+' pontos.'));
     }
-    log(athletes[index]+' · '+score+' repetições na quinzena');return s;
+    log(athletes[index]+' · '+score+' pontos · '+board.name);return s;
   }
   if(['post','like','comment'].includes(key)){
     if(!['student','teacher'].includes(role))return deny();

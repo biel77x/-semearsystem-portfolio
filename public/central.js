@@ -38,11 +38,11 @@ function gym(s,teacher){
   <section><small>DEZEMBRO</small><h2>Ranking mensal</h2>${ranking.map(([n,x],i)=>line((i+1)+'º · '+n,x+' XP')).join('')}</section></div>
   <section><h2>Comunidade</h2>${line(s.feed[0].author,escapeText(s.feed[0].text))}</section>`;
 }
-const areas={admin:['Segurança','Sessões','Financeiro','Recepção','Auditoria','Resgates'],staff:['Recepção','Biometria','Resgates'],student:['Treino','Roleta','Notificações','Semear Club','Desafios','Disputa quinzenal','Ranking mensal','Títulos','Comunidade'],teacher:['Revisão','Desafios','Disputa quinzenal','Ranking mensal','Comunidade','Edits AL']};
+const areas={admin:['Segurança','Sessões','Financeiro','Recepção','Auditoria','Resgates'],staff:['Recepção','Biometria','Resgates'],student:['Treino','Roleta','Notificações','Semear Club','Ranking semanal','Disputa quinzenal','Ranking mensal','Títulos','Comunidade'],teacher:['Revisão','Ranking semanal','Disputa quinzenal','Ranking mensal','Comunidade','Edits AL']};
 const topics=['Como revisar um treino?','Como validar o desafio?','Como organizar a ficha?'];
 const advice=[
   'Abra Revisão. Selecione o exercício que precisa de correção e clique em Devolver. Após o reenvio, aprove a ficha para creditar 50 XP.',
-  'Peça que Rafa entre em Desafios. No painel do professor, registre as repetições validadas em um minuto. A maior marca permanece.',
+  'Peça que Rafa entre em Ranking semanal. No painel do professor, registre as repetições validadas em um minuto. A maior marca permanece.',
   'No editor do portfólio, selecione dois ou três exercícios para formar um bi-set ou tri-set. Confira a ordem e as repetições antes de salvar.'
 ];
 let area='Recepção',filter='Pendentes',range=7,topic=0,scanTimer;
@@ -95,10 +95,11 @@ function challenge(s,teacher){
   const scores=[['Lia',32],['Caio',25]];
   if(s.challenge>1)scores.push(['Rafa',s.challenge-1]);
   scores.sort((a,b)=>b[1]-a[1]);
-  return title('SEMEARGYM / SEMANAL','Supere seu limite','Agachamentos em um minuto · vale a maior marca validada pelo professor.')+
+  return title('RANKING SEMANAL',s.weeklyTitle,'Agachamentos em um minuto · vale a maior marca validada pelo professor.')+
+    (teacher?'<section><label>Título personalizado da semana<input type="text" id="weeklyName" maxlength="44" value="'+s.weeklyTitle+'"></label>'+button('weeklyTitle','Salvar título semanal',true)+'</section><br>':'')+
     `<section><h2>Rafa · ${!s.challenge?'Inscrição aberta':s.challenge===1?'Aguardando marca':(s.challenge-1)+' repetições'}</h2>
     ${teacher?s.challenge?'<label>Repetições <input type="number" min="1" max="120" id="score"></label>'+button('score','Validar marca',true):'Aguarde a inscrição do aluno.':button('join',s.challenge?'Inscrição confirmada':'Participar',true,!!s.challenge)}</section>
-    <br><section><h2>Classificação semanal</h2>${scores.map(([who,n],i)=>line((i+1)+'º · '+who,n+' rep.')).join('')}</section>`;
+    <br><section><h2>Classificação semanal</h2><p>O primeiro lugar recebe o título da semana.</p>${scores.map(([who,n],i)=>line((i+1)+'º · '+who,n+' rep.')).join('')}</section>`;
 }
 function club(s){
   const perks={Silver:'Trimestral · Moldura prateada',Gold:'Semestral · Moldura dourada e selo de destaque',Diamond:'Anual · Moldura cristalina e selo Diamond'};
@@ -142,14 +143,24 @@ function redeemPanel(s){
     <div class="actions">${button('redeem','Validar resgate',true)}${button('expire','Simular vencimento',false,r.used||r.expires<=Date.now())}</div></section>`:
     '<p>Em Aluno, abra Roleta e selecione Falar com a recepção após o sorteio.</p>');
 }
+function periodLabel(period){
+  const start=new Date(2026,11+Math.floor(period/2),1);
+  const last=new Date(start.getFullYear(),start.getMonth()+1,0).getDate();
+  return (period%2?'16 a '+last:'1 a 15')+' de '+start.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+}
 function fortnight(s,teacher){
-  const seats=athletes.map((name,i)=>({name,score:s.marks[i],leader:s.leader===i}));
-  seats.sort((a,b)=>b.score-a.score||Number(b.leader)-Number(a.leader));
-  return title('01 A 15 DE DEZEMBRO','Disputa quinzenal','Flexões em um minuto. Para assumir o título, supere a marca do líder.')+
-    `<section class="win"><small>♛ BAM BAM DA SEMEAR</small><h2>${athletes[s.leader]} · ${s.marks[s.leader]} rep.</h2></section>
-    <section>${seats.map((a,i)=>line((i+1)+'º · '+a.name,a.score||'Sem marca')).join('')}
-    ${teacher?'<label>Atleta <select id="athlete">'+athletes.map(n=>'<option>'+n+'</option>').join('')+'</select></label><label>Repetições<input id="resultMark" type="number" min="1" max="120"></label>'+button('mark','Registrar marca',true):'<p>O professor valida sua marca em Disputa quinzenal.</p>'}
-    <h3>Histórico de líderes</h3>${s.champions.map(t=>'<p>'+t+'</p>').join('')||'Lia abriu a disputa com 35 repetições.'}</section>`;
+  const panels=s.boards.map((board,i)=>{
+    const rows=athletes.map((name,k)=>({name,score:board.marks[k],leader:k===board.leader}));
+    rows.sort((a,b)=>b.score-a.score||Number(b.leader)-Number(a.leader));
+    return `<section class="win"><small>♛ ${board.name}</small><h2>${athletes[board.leader]} · ${board.marks[board.leader]} pts</h2>
+      ${rows.map((a,k)=>line((k+1)+'º · '+a.name,a.score||'Sem marca')).join('')}
+      ${teacher?`<label>Atleta <select id="athlete${i}">${athletes.map(n=>'<option>'+n+'</option>').join('')}</select></label>
+      <label>Pontos da quinzena<input id="resultMark${i}" type="number" min="1" max="120"></label>${action('mark',i,'Registrar pontuação')}`:''}
+      ${board.champions.map(t=>'<p>'+t+'</p>').join('')}</section>`;
+  });
+  const history=s.history.map(h=>'<section><h2>'+periodLabel(h.period)+'</h2>'+h.boards.map(b=>line(b.name,athletes[b.leader])).join('')+'</section>').join('');
+  return title(periodLabel(s.period),'Disputa quinzenal','Quatro títulos do catálogo por quinzena. Em caso de empate, o líder mantém o título.')+
+    panels.join('')+(teacher?button('rotate','Simular próxima quinzena',true):'')+history;
 }
 function monthly(s,teacher){
   const ranks=s.monthlyClosed?s.medals:standings(s);
@@ -167,8 +178,8 @@ function monthly(s,teacher){
 function badges(s){
   const names=titles(s);
   return title('PERFIL','Meus títulos','Escolha o título exibido na comunidade.')+
-    '<section>'+['Semente Semear','Treino validado','Supere seu limite','Bam bam da Semear','Pódio de dezembro'].map((name,i)=>
-      line(name,s.equipped===name?'Equipado':names.includes(name)?action('equip',name,'Equipar'):['','Aprove o treino','Registre uma marca semanal','Lidere a quinzena','Conclua o mês'][i])).join('')+'</section>';
+    '<section>'+['Semente Semear','Treino validado',s.weeklyTitle,...s.boards.map(b=>b.name),'Pódio de dezembro'].map((name,i)=>
+      line(name,s.equipped===name?'Equipado':names.includes(name)?action('equip',name,'Equipar'):['','Aprove o treino','Lidere o semanal','Lidere a categoria','Lidere a categoria','Lidere a categoria','Lidere a categoria','Conclua o mês'][i])).join('')+'</section>';
 }
 function escapeText(text){
   return text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -201,7 +212,7 @@ function render(message=''){
     'Auditoria':()=>title('SEMEAR / REGISTROS','Auditoria','Eventos desta sessão em ordem de registro. Horário de Recife.')+
       '<section>'+button('pdf','Baixar relatório PDF',true)+s.events.map(e=>line('#'+e.id+' · '+e.at+' · '+e.note,roles[e.role])).join('')+'</section>',
     'Treino':()=>gym(s,false),'Revisão':()=>gym(s,true),
-    'Desafios':()=>challenge(s,role==='teacher'),'Semear Club':()=>club(s)
+    'Ranking semanal':()=>challenge(s,role==='teacher'),'Semear Club':()=>club(s)
   };
   el('app').innerHTML=role==='student'?'<div class="phone"><div class="speaker"></div>'+views[area]()+'</div>':views[area]();
   el('msg').textContent=message;
@@ -235,7 +246,8 @@ function clickAction(event){
   const inputs={
     spin:()=>target.value,follow:()=>target.value,equip:()=>target.value,
     redeem:()=>el('voucherCode').value.trim().toUpperCase(),
-    mark:()=>({index:el('athlete').selectedIndex,score:Number(el('resultMark').value)}),
+    weeklyTitle:()=>el('weeklyName').value,
+    mark:()=>({board:Number(target.value),index:el('athlete'+target.value).selectedIndex,score:Number(el('resultMark'+target.value).value)}),
     post:()=>({text:el('draft').value}),like:()=>({index:Number(target.value)}),
     comment:()=>({index:Number(target.value),text:el('reply'+target.value).value}),
     renew:()=>el('confirm')?.checked?8000:0,refund:()=>el('reason').value,

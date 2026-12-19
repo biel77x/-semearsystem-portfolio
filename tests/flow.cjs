@@ -108,12 +108,12 @@ test('Giro, dado, comprovante e uso único',()=>{
 });
 test('Transferência do título, empate e histórico',()=>{
  let s=operate(initial(),'teacher','mark',{index:0,score:36});
- s=operate(s,'student','equip','Bam bam da Semear');
+ s=operate(s,'student','equip','Rei / Rainha do Supino');
  s=operate(s,'teacher','mark',{index:2,score:36});
- assert.equal(s.leader,0);
+ assert.equal(s.boards[0].leader,0);
  s=operate(s,'teacher','mark',{index:2,score:37});
- assert.equal(s.leader,2);
- assert.equal(s.champions.length,2);
+ assert.equal(s.boards[0].leader,2);
+ assert.equal(s.boards[0].champions.length,2);
  assert.equal(s.equipped,'Semente Semear');
 });
 test('Publicação de pódio e interação entre perfis',()=>{
@@ -123,4 +123,17 @@ test('Publicação de pódio e interação entre perfis',()=>{
  s=operate(s,'student','comment',{index:0,text:'Obrigado!'});
  assert.equal(s.feed[0].comments.length,1);
  assert.throws(()=>operate(s,'teacher','finishMonth'));
+});
+
+test('Personalização semanal e rotação de quatro categorias independentes',()=>{
+ let s=operate(initial(),'teacher','weeklyTitle','Força total');
+ assert.equal(s.weeklyTitle,'Força total');
+ assert.equal(s.boards.length,4);
+ s=operate(s,'teacher','mark',{board:2,index:0,score:40});
+ assert.equal(s.boards[0].leader,1);
+ const next=operate(s,'teacher','rotate');
+ assert.equal(next.history[0].boards[2].leader,0);
+ assert.equal(next.weeklyTitle,s.weeklyTitle);
+ assert.equal(next.boards.length,4);
+ assert.notEqual(next.boards[0].name,s.boards[0].name);
 });
