@@ -17,7 +17,7 @@ function walk(dir){for(const e of readdirSync(dir,{withFileTypes:true})){
  if(e.isSymbolicLink()||/^\.env(?:\.|$)/.test(e.name)||/\.(?:db|sqlite3?|csv|sql|pem|key|pfx|zip|log|exe|bak)$/i.test(e.name)){console.error('Arquivo não permitido:',rel);failed=true;continue;}
  if(e.isDirectory()){walk(p);continue}
  if(!e.isFile()||rel==='scripts/check-public.mjs')continue;
- if(!/^(src|lab|tests|docs|scripts|\.github)\//.test(rel)&&!['.gitignore','README.md','SECURITY.md','package.json','package-lock.json','index.html','vite.config.ts','tsconfig.json'].includes(rel)){console.error('Arquivo não previsto:',rel);failed=true;continue;}
+ if(!/^(src|public|lab|tests|docs|scripts|\.github)\//.test(rel)&&!['.gitignore','README.md','SECURITY.md','package.json','package-lock.json','index.html','vite.config.ts','tsconfig.json'].includes(rel)){console.error('Arquivo não previsto:',rel);failed=true;continue;}
  const content=readFileSync(p,'utf8');count++;
  for(const [name,pattern] of patterns)if(pattern.test(content)){console.error('Padrão de risco:',name,rel);failed=true;}
 }}

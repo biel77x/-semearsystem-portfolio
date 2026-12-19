@@ -10,7 +10,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "vitest run --exclude tests/lab.test.mjs && node --experimental-strip-types --test tests/lab.test.mjs",
+    "test": "node --test tests/flow.cjs && vitest run --exclude tests/lab.test.mjs && node --experimental-strip-types --test tests/lab.test.mjs",
     "check:public": "node scripts/check-public.mjs",
     "lab": "node --experimental-strip-types lab/server.mjs",
     "check": "npm run check:public && npm run typecheck && npm test && npm run build",
