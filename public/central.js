@@ -38,7 +38,7 @@ function gym(s,teacher){
   <section><small>DEZEMBRO</small><h2>Ranking mensal</h2>${ranking.map(([n,x],i)=>line((i+1)+'º · '+n,x+' XP')).join('')}</section></div>
   <section><h2>Comunidade</h2>${line(s.feed[0].author,escapeText(s.feed[0].text))}</section>`;
 }
-const areas={admin:['Segurança','Sessões','Financeiro','Recepção','Auditoria','Resgates'],staff:['Recepção','Biometria','Resgates'],student:['Treino','Roleta','Notificações','Semear Club','Ranking semanal','Disputa quinzenal','Ranking mensal','Títulos','Comunidade'],teacher:['Revisão','Ranking semanal','Disputa quinzenal','Ranking mensal','Comunidade','Edits AL']};
+const areas={admin:['Segurança','Sessões','Financeiro','Recepção','Auditoria','Resgates','Semear Security'],staff:['Recepção','Biometria','Resgates'],student:['Treino','Roleta','Notificações','Semear Club','Ranking semanal','Disputa quinzenal','Ranking mensal','Títulos','Comunidade'],teacher:['Revisão','Ranking semanal','Disputa quinzenal','Ranking mensal','Comunidade','Edits AL']};
 const topics=['Como revisar um treino?','Como validar o desafio?','Como organizar a ficha?'];
 const advice=[
   'Abra Revisão. Selecione o exercício que precisa de correção e clique em Devolver. Após o reenvio, aprove a ficha para creditar 50 XP.',
@@ -56,12 +56,45 @@ function soc(s){
   `<div class="stats">${stat('Pendentes',pending(s).length)}${stat('Críticos',pending(s).filter(a=>a.severity==='Crítica').length)}${stat('Sessões ativas',active(s))}</div>
   <div class="grid"><section><div class="row"><h2>Incidentes</h2><select id="filter" aria-label="Filtrar alertas">${['Pendentes','Em análise','Resolvido','Todos'].map(v=>'<option '+(filter===v?'selected':'')+'>'+v+'</option>').join('')}</select></div>
   ${list.map(a=>`<div class="case"><small class="risk" data-level="${a.severity}">${a.severity} · #${a.id} · ${a.at}</small><h3>${a.title}</h3>${a.note}
-  <p>${a.guide}</p><div class="row"><b>${a.status} ${a.updated||''}</b>${a.status==='Resolvido'?'':a.status==='Aberto'?action('take',a.id,'Investigar'):action('resolve',a.id,'Resolver')}</div></div>`).join('')||'<p>Nenhum incidente neste filtro.</p>'}</section>
+  <p>${a.guide}</p>${a.kind==='unfamiliar'?action('tab',areas.admin.indexOf('Semear Security'),'Revisar login'):''}<div class="row"><b>${a.status} ${a.updated||''}</b>${a.status==='Resolvido'||a.kind==='unfamiliar'?'':a.status==='Aberto'?action('take',a.id,'Investigar'):action('resolve',a.id,'Resolver')}</div></div>`).join('')||'<p>Nenhum incidente neste filtro.</p>'}</section>
   <div><section><small>SIMULADOR DE EVENTOS</small><h2>Conta da recepção</h2>
   ${line('Falhas consecutivas',s.fails+'/3')}${line('Conta de teste',s.locked?'Bloqueada':'Ativa')}
   <div class="actions">${button('fail','Simular falha',true,s.locked)}${button('deniedDemo','Simular acesso negado')}${action('tab',1,'Ver sessões')}</div>
   <p>Três falhas bloqueiam o login fictício. O seletor de perfis continua disponível para explorar o cenário.</p></section>
   <br><section><h2>Permissões</h2>${line('Renovação pela recepção',s.renewal?'Ativa':'Suspensa')}${button('permission',s.renewal?'Suspender renovação':'Restaurar renovação')}</section></div></div>`;
+}
+function securityPanel(s){
+  const pendingAccess=s.accessHistory.filter(entry=>entry.alert&&!entry.decision);
+  const cards=s.accessHistory.map(entry=>{
+    const device=securityDevices[entry.key];
+    const session=s.devices.find(d=>d.id===entry.id);
+    const status=entry.decision||(entry.alert?'Revisão pendente':'Conhecido');
+    return `<section class="access-card">
+      <small>${entry.date} · ${entry.at} · RECIFE</small>
+      <h2>${device.name}</h2>
+      ${line(device.browser,session.end?'Encerrada às '+session.end:'Ativa')}
+      ${line(device.city,device.ip)}
+      ${line('Identificação',status)}
+      ${entry.alert?`<details ${entry.decision?'':'open'}>
+        <summary>Prévia do e-mail · alerta #${entry.alert}</summary>
+        <p>Para admin@semear.example</p>
+        <b>Novo acesso à sua conta Semear</b>
+        <p>Registramos um login em ${device.city} em ${entry.date} às ${entry.at}, usando ${device.browser}. Se você desconhece esse acesso, encerre a sessão no Semear Security.</p>
+      </details>`:''}
+      <div class="actions">
+        ${entry.alert&&!entry.decision?action('recognize',entry.id,'Reconhecer aparelho'):''}
+        ${session.end?'':action('close',entry.id,entry.alert&&!entry.decision?'Não reconheço · encerrar sessão':'Encerrar sessão')}
+      </div></section>`;
+  });
+  return title('GESTÃO / QI','Semear Security','Simule um login da administração. Os dispositivos, endereços e e-mails são fictícios.')+
+    `<div class="stats">${stat('Logins',cards.length)}${stat('Em revisão',pendingAccess.length)}${stat('Confiáveis',s.trusted.length)}</div>
+    <div class="grid security-grid"><div><section>
+      <h2>Simular login</h2>
+      <p>Escolha um aparelho novo para ver a prévia do e-mail de alerta.</p>
+      ${Object.entries(securityDevices).map(([key,device])=>`<button class="device" data-act="adminLogin" value="${key}">${device.name} · ${s.trusted.includes(key)?'Conhecido':'Novo'}</button>`).join('')}
+    </section></div>
+    <div aria-live="polite"><h2>Histórico de login</h2>
+    ${cards.join('')||'<section>O primeiro acesso simulado aparecerá aqui.</section>'}</div></div>`;
 }
 function sessions(s){
   return title('IDENTIDADE / AMBIENTE DE TESTE','Sessões e dispositivos','Os dois fatores são simulados na mesma tela. Use apenas o código de demonstração.')+
@@ -202,6 +235,7 @@ function render(message=''){
   el('menu').innerHTML=areas[role].map((name,i)=>`<button data-act="tab" value="${i}" aria-pressed="${area===name}">${name}${name==='Segurança'?' · '+pending(s).length:name==='Notificações'&&s.reward&&!s.reward.used?' · 1':''}</button>`).join('');
   const teacher=role==='teacher';
   const views={
+    'Semear Security':()=>securityPanel(s),
     'Roleta':()=>wheel(s),'Resgates':()=>redeemPanel(s),
     'Notificações':()=>s.reward?wheel(s):'<section>Nenhum prêmio pendente.</section>',
     'Disputa quinzenal':()=>fortnight(s,teacher),
@@ -243,7 +277,7 @@ function clickAction(event){
       el('result').textContent=state.events[0].note;
     },1200);return;
   }
-  const inputs={
+  const inputs={adminLogin:()=>target.value,
     spin:()=>target.value,follow:()=>target.value,equip:()=>target.value,
     redeem:()=>el('voucherCode').value.trim().toUpperCase(),
     weeklyTitle:()=>el('weeklyName').value,
@@ -275,7 +309,7 @@ el('app').onchange=event=>{
 };
 el('reset').onclick=()=>{stopScan();clearTimeout(spinTimer);spinning=false;followingOnly=false;state=initial();filter='Pendentes';range=7;topic=0;el('role').value='staff';area='Recepção';render('Cenário reiniciado.');};
 el('role').onchange=()=>{stopScan();area=areas[el('role').value][0];render()};
-if(location.hash==='#soc')el('role').value='admin';
+if(['#soc','#security'].includes(location.hash))el('role').value='admin';
 if(['#mobile','#roleta'].includes(location.hash))el('role').value='student';
-area=location.hash==='#roleta'?'Roleta':areas[el('role').value][0];
+area=location.hash==='#security'?'Semear Security':location.hash==='#roleta'?'Roleta':areas[el('role').value][0];
 render();

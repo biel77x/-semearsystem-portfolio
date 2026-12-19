@@ -77,6 +77,7 @@ function transition(previous, role, action, value) {
   return s;
 }
 const incidents = {
+  unfamiliar:['Alta','Novo dispositivo','Abra Semear Security para reconhecer o aparelho ou encerrar a sessão.'],
   fail:['Média','Falha no login','Confira o dispositivo e valide a identidade.'],
   lock:['Crítica','Conta bloqueada','Confirme a identidade e desbloqueie a conta.'],
   parallel:['Alta','Sessões simultâneas','Confira os dispositivos e encerre a sessão extra.'],
@@ -86,7 +87,7 @@ const incidents = {
   grant:['Alta','Permissão de renovação alterada','Confirme o escopo de trabalho da recepção.']
 };
 function securitySeed(){
-  return {alerts:[],fails:0,locked:false,code:null,devices:[{id:1,name:'Terminal da recepção',start:'13:45:00',end:null}],
+  return {trusted:['desktop'],accessHistory:[],alerts:[],fails:0,locked:false,code:null,devices:[{id:1,name:'Terminal da recepção',start:'13:45:00',end:null}],
     renewal:true,challenge:0,club:'Silver',visit:false};
 }
 function record(s,role,note,kind,at=new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Recife'})){
@@ -102,6 +103,34 @@ function operate(previous,role,key,value){
   publishTitles(previous,next);
   if(key==='share'&&next.shared&&!previous.shared)next.feed.unshift(post('Rafa','Treino A concluído · +50 XP'));
   return next;
+}
+const securityDevices = {
+  desktop: {name:'Computador da gestão', browser:'Chrome · Windows', city:'Igarassu', ip:'192.0.2.10'},
+  phone: {name:'iPhone de teste', browser:'Safari · iOS', city:'Recife', ip:'198.51.100.42'},
+  tablet: {name:'Tablet de teste', browser:'Chrome · Android', city:'Olinda', ip:'203.0.113.17'}
+};
+function simulateAdminLogin(s,key){
+  const device=securityDevices[key];
+  const trusted=s.trusted.includes(key);
+  const id=s.devices.length+1;
+  record(s,'admin','Login da gestão · '+device.name+(trusted?' · conhecido':' · novo'),trusted?null:'unfamiliar');
+  const event=s.events[0];
+  const date=new Date().toLocaleDateString('pt-BR',{timeZone:'America/Recife'});
+  s.devices.unshift({id,name:device.name,start:event.at,end:null,adminLogin:true});
+  s.accessHistory.unshift({id,key,date,at:event.at,alert:trusted?null:event.id});
+}
+function reviewAccess(s,entry,recognize){
+  const session=s.devices.find(d=>d.id===entry.id);
+  const incident=s.alerts.find(a=>a.id===entry.alert);
+  if(recognize && !s.trusted.includes(entry.key))s.trusted.push(entry.key);
+  record(s,'admin',(recognize?'Aparelho reconhecido':'Sessão encerrada')+' · '+session.name+' #'+session.id);
+  if(!recognize)session.end=s.events[0].at;
+  if(incident && incident.status!=='Resolvido'){
+    incident.status='Resolvido';
+    incident.updated=s.events[0].at;
+    entry.decision=recognize?'Reconhecido':'Acesso encerrado';
+    record(s,'admin','Incidente #'+entry.alert+' · '+entry.decision);
+  }
 }
 function applyAction(previous,role,key,value){
   const s=structuredClone(previous);
@@ -134,6 +163,18 @@ function applyAction(previous,role,key,value){
     check(['Silver','Gold','Diamond'].includes(value),'Categoria inválida.');
     s.club=value;log('Prévia do Semear Club · '+value);return s;
   }
+  if(key==='adminLogin'||key==='recognize'){
+    if(role!=='admin')return deny();
+    if(key==='adminLogin'){
+      check(Object.hasOwn(securityDevices,value),'Aparelho inválido.');
+      simulateAdminLogin(s,value);
+    }else{
+      const entry=s.accessHistory.find(e=>e.id===value);
+      check(entry?.alert&&!entry.decision,'Alerta já tratado ou indisponível.');
+      reviewAccess(s,entry,true);
+    }
+    return s;
+  }
   if(!['permission','fail','login','verify','unlock','close','take','resolve'].includes(key)){
     return communityAction(s,role,key,value,check,log,deny);
   }
@@ -155,7 +196,7 @@ function applyAction(previous,role,key,value){
         if(value===s.code){
           s.code=null;s.fails=0;
           const id=s.devices.length+1;
-          log('Login com dois fatores · celular '+id,s.devices.some(d=>!d.end)?'parallel':null);
+          log('Login com dois fatores · celular '+id,s.devices.some(d=>!d.end&&!d.adminLogin)?'parallel':null);
           s.devices.unshift({id,name:'Celular de teste '+id,start:s.events[0].at,end:null});break;
         }
       }
@@ -170,6 +211,8 @@ function applyAction(previous,role,key,value){
     case 'close':{
       const device=s.devices.find(d=>d.id===value);
       check(device&&!device.end,'Sessão indisponível.');
+      const entry=s.accessHistory.find(e=>e.id===value);
+      if(entry){reviewAccess(s,entry,false);break;}
       log('Sessão encerrada · '+device.name);device.end=s.events[0].at;break;
     }
     case 'take':
@@ -177,8 +220,9 @@ function applyAction(previous,role,key,value){
       const incident=s.alerts.find(a=>a.id===value);
       check(incident && incident.status===(key==='take'?'Aberto':'Em análise'),'Etapa inválida.');
       if(key==='resolve'){
+        check(incident.kind!=='unfamiliar','Revise o acesso no Semear Security.');
         check(incident.kind!=='lock'||!s.locked,'Desbloqueie a conta na aba Sessões.');
-        check(incident.kind!=='parallel'||s.devices.filter(d=>!d.end).length<=1,'Encerre as sessões extras na aba Sessões.');
+        check(incident.kind!=='parallel'||s.devices.filter(d=>!d.end&&!d.adminLogin).length<=1,'Encerre as sessões extras na aba Sessões.');
       }
       incident.status=key==='take'?'Em análise':'Resolvido';
       log('Incidente #'+value+' · '+incident.status+' pela gestão');

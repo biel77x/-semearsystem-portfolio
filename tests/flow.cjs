@@ -137,3 +137,23 @@ test('Personalização semanal e rotação de quatro categorias independentes',(
  assert.equal(next.boards.length,4);
  assert.notEqual(next.boards[0].name,s.boards[0].name);
 });
+test('Semear Security reconhece o aparelho e preserva o histórico de login',()=>{
+  const first=admin(initial(),'adminLogin','phone');
+  assert.equal(first.alerts[0].kind,'unfamiliar');
+  assert.throws(()=>admin(admin(first,'take',1),'resolve',1));
+  const trusted=admin(first,'recognize',2);
+  const next=admin(trusted,'adminLogin','phone');
+  assert.equal(next.alerts.length,1);
+  assert.equal(next.alerts[0].status,'Resolvido');
+  assert.equal(next.accessHistory.length,2);
+  assert.equal(next.accessHistory[0].alert,null);
+});
+test('Sessão desconhecida é encerrada e gera novo alerta no próximo login',()=>{
+  const s=admin(initial(),'adminLogin','tablet');
+  const denied=operate(s,'staff','recognize',2);
+  assert.equal(denied.trusted.length,1);
+  const closed=admin(s,'close',2);
+  assert.ok(closed.devices[0].end);
+  assert.throws(()=>admin(closed,'recognize',2));
+  assert.equal(admin(closed,'adminLogin','tablet').alerts.length,2);
+});

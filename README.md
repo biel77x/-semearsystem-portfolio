@@ -20,6 +20,12 @@ O [SemearGym Mobile e Professores](https://github.com/biel77x/semeargym-portfoli
 
 > Recorte independente da versão V941.13 com dados fictícios. Os dois projetos rodam separadamente, sem conexão com a academia, biometria, serviços de pagamento ou cadastros reais.
 
+## Semear Security
+
+[Abrir o histórico de login da administração](https://biel77x.github.io/-semearsystem-portfolio/central.html?v=security1#security)
+
+Simule um login pelo iPhone e confira a prévia do alerta por e-mail. Reconheça o aparelho e repita o login para ver como a classificação muda. Em seguida, simule um acesso pelo tablet, encerre a sessão e consulte a auditoria. A demonstração usa dados fictícios em memória e exibe o e-mail localmente.
+
 ## Jornada integrada · demonstração interativa
 
 [Central de Segurança](https://biel77x.github.io/-semearsystem-portfolio/central.html#soc) · [Recepção e catraca](https://biel77x.github.io/-semearsystem-portfolio/central.html) · [Aluno e professor](https://biel77x.github.io/-semearsystem-portfolio/central.html#mobile)
