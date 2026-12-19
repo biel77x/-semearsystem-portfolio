@@ -2,6 +2,8 @@
 
 # SemearSystem · Gestão e controle de acesso
 
+[**Abrir demonstração**](https://biel77x.github.io/-semearsystem-portfolio/central.html#soc) · [Aplicação React](https://biel77x.github.io/-semearsystem-portfolio/)
+
 **Gabriel Martins Barros** · Portfólio de cibersegurança aplicada · Santander Bootcamp
 
 [![Verificação automatizada](https://github.com/biel77x/-semearsystem-portfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/biel77x/-semearsystem-portfolio/actions/workflows/ci.yml)
@@ -14,6 +16,16 @@ O [SemearGym Mobile e Professores](https://github.com/biel77x/semeargym-portfoli
 > Recorte independente da versão V941.13 com dados fictícios. Os dois projetos rodam separadamente, sem conexão com a academia, biometria, serviços de pagamento ou cadastros reais.
 
 ## Jornada integrada · demonstração interativa
+
+[Central de Segurança](https://biel77x.github.io/-semearsystem-portfolio/central.html#soc) · [Recepção e catraca](https://biel77x.github.io/-semearsystem-portfolio/central.html) · [Aluno e professor](https://biel77x.github.io/-semearsystem-portfolio/central.html#mobile)
+
+**Caso de segurança.** Como administrador, simule três falhas de login na Central. Investigue o incidente crítico. Em Sessões, confirme a identidade fictícia e desbloqueie a conta. Volte para resolver o incidente. Baixe o PDF em Auditoria.
+
+**Segundo fator.** Em Sessões, simule a senha correta e digite o código exibido pelo celular de teste. Uma segunda sessão gera um alerta. Encerre a sessão extra antes de resolver o incidente. A simulação local ilustra o fluxo de autenticação, sem proteger uma conta real.
+
+**Operação.** Em Recepção, renove e estorne com motivo para comparar o gráfico financeiro e os alertas. A permissão de renovação do colaborador pode ser suspensa na Central. A aba Biometria do perfil Recepção anima o leitor e o giro sem capturar dados. No celular, inscreva-se no desafio e explore o Semear Club. O professor valida a maior marca e pode consultar as respostas locais do Edits AL.
+
+Os eventos e as alterações dos perfis existem somente na aba em uso. Os horários dos eventos seguem Recife. O histórico financeiro e o horário da sessão inicial são fictícios. O PDF contém eventos, sem códigos de login. Para manter o progresso, alterne os perfis pelo seletor da mesma aba.
 
 Abra [central.html](public/central.html) localmente no navegador depois de baixar e extrair o projeto. Com o Vite em execução, use **Abrir jornada integrada** na tela principal.
 
@@ -79,7 +91,7 @@ O comando de verificação executa a triagem de segredos, TypeScript, testes aut
 
 ## Demonstração no GitHub Pages
 
-Para habilitar a demonstração, em **Settings → Pages → Build and deployment → Source**, escolha **GitHub Actions**. Na aba **Actions**, execute manualmente o workflow **Publish demo to Pages**. O Pages publica somente os arquivos estáticos de `dist`. O laboratório não será publicado.
+A demonstração usa o GitHub Pages com GitHub Actions. Na aba **Actions**, execute manualmente o workflow **Publish demo to Pages**. O Pages publica somente os arquivos estáticos de `dist`. O laboratório não será publicado.
 
 ## Limitações e privacidade
 

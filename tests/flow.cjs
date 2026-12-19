@@ -40,3 +40,57 @@ test('Correção, reenvio, XP e publicação única',()=>{
  assert.throws(()=>go(done,'teacher','approve'));
  assert.throws(()=>go(go(done,'student','share'),'student','share'));
 });
+const {operate}=require('../public/rules.js');
+const {auditPDF}=require('../public/audit.js');
+const admin=(s,k,v)=>operate(s,'admin',k,v);
+test('Três falhas, bloqueio e recuperação supervisionada',()=>{
+ let s=initial();
+ for(let i=0;i<3;i++)s=admin(s,'fail');
+ assert.equal(s.locked,true);
+ assert.throws(()=>admin(s,'login'));
+ assert.equal(s.alerts[0].severity,'Crítica');
+ s=admin(s,'take',3);
+ assert.throws(()=>admin(s,'resolve',3));
+ assert.throws(()=>admin(s,'unlock',false));
+ s=admin(s,'unlock',true);
+ assert.equal(admin(s,'resolve',3).alerts[0].status,'Resolvido');
+});
+test('Código de uso único, gestão de sessão e encerramento de incidente',()=>{
+ let s=admin(initial(),'login');
+ const code=s.code;
+ s=admin(s,'verify',code);
+ assert.throws(()=>admin(s,'verify',code));
+ assert.equal(s.alerts[0].kind,'parallel');
+ s=admin(s,'take',2);
+ assert.throws(()=>admin(s,'resolve',2));
+ s=admin(s,'close',2);
+ assert.equal(admin(s,'resolve',2).alerts[0].status,'Resolvido');
+ assert.throws(()=>admin(s,'close',2));
+});
+test('Permissão, catraca e estorno geram incidentes',()=>{
+ let s=admin(initial(),'permission');
+ s=operate(s,'staff','renew',8000);
+ assert.equal(s.paid,false);
+ assert.equal(s.alerts[0].kind,'denied');
+ s=operate(s,'staff','gate');
+ assert.equal(s.alerts[0].kind,'gate');
+ s=admin(s,'renew',8000);
+ s=admin(s,'refund','Cancelamento');
+ assert.equal(s.alerts[0].kind,'refund');
+ assert.equal(s.ledger.reduce((a,b)=>a+b),0);
+});
+test('Desafio preserva o recorde e separa os perfis',()=>{
+ let s=operate(initial(),'student','join');
+ assert.equal(operate(s,'student','score',45).challenge,1);
+ s=operate(s,'teacher','score',34);
+ assert.throws(()=>operate(s,'teacher','score',30));
+ assert.equal(s.challenge,35);
+ assert.equal(operate(s,'student','club','Diamond').club,'Diamond');
+});
+test('Auditoria tem várias páginas e omite códigos',()=>{
+ let s=initial();
+ for(let i=0;i<13;i++)s=admin(s,'login');
+ const pdf=Buffer.from(auditPDF(s)).toString('latin1');
+ assert.match(pdf,/\/Count 2/);
+ assert.ok(!pdf.includes(s.code));
+});
